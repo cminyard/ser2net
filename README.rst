@@ -17,11 +17,19 @@ gensio.  On Ubuntu you can install libyaml with:
 
   apt install libyaml-dev libcrypt-dev
 
+On openSUSE you can install libyaml with:
+
+  zypper install libyaml-devel libxcrypt-devel
+
 The gensio library may be available on your distro, or it may not, or
 it may be old and missing things you need.  To use the one from your
 distro on Ubuntu, you can probably do:
 
   apt install libgensio-dev
+
+On openSUSE you can probably do:
+
+  zypper install gensio-devel
 
 Otherwise, the gensio library is available as a tarball in the ser2net
 sourceforge files, or you can get it from github at
