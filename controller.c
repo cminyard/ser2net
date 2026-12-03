@@ -402,8 +402,8 @@ cntlr_report_conchange(const char *type, const char *con, const char *remaddr)
 	controller_outs(cntlr, NULL, "\r\n%YAML 1.1\r\n---\r\n");
 	controller_outs(cntlr, type, NULL);
 	controller_indent(cntlr, 1);
-	controller_outputf(cntlr, "name", con);
-	controller_outputf(cntlr, "remaddr", remaddr);
+	controller_outputf(cntlr, "name", "%s", con);
+	controller_outputf(cntlr, "remaddr", "%s", remaddr);
 	controller_indent(cntlr, -1);
 	controller_outputf(cntlr, NULL, "...\r\n");
 	end_maint_op();
