@@ -326,27 +326,27 @@ led_sysfs_configure(void *led_driver_data, int lineno, struct absout *eout)
 	if (rv)
 	    return rv;
 
-        /*
-         * switch to transient trigger, this will kick creation of additional
-         * property file in sysfs
-         */
-        rv = led_write(ctx->device, "trigger", "transient", lineno, eout);
-        if (rv)
-        return rv;
+	/*
+	 * switch to transient trigger, this will kick creation of additional
+	 * property file in sysfs
+	 */
+	rv = led_write(ctx->device, "trigger", "transient", lineno, eout);
+	if (rv)
+	    return rv;
 
-        /* pre-configure the trigger for our needs */
-        snprintf(buffer, sizeof(buffer), "%d", ctx->duration);
-        rv |= led_write(ctx->device, "duration", buffer, lineno, eout);
+	/* pre-configure the trigger for our needs */
+	snprintf(buffer, sizeof(buffer), "%d", ctx->duration);
+	rv |= led_write(ctx->device, "duration", buffer, lineno, eout);
 
-        snprintf(buffer, sizeof(buffer), "%d", ctx->state);
-        rv |= led_write(ctx->device, "state", buffer, lineno, eout);
+	snprintf(buffer, sizeof(buffer), "%d", ctx->state);
+	rv |= led_write(ctx->device, "state", buffer, lineno, eout);
 
 	/* Note: Writing brightness=0 here would remove the transient trigger. */
     } else {
-        /* Solid LEDs use brightness directly, without a trigger. */
-        rv = led_write(ctx->device, "trigger", "none", lineno, eout);
-        if (rv)
-        return rv;
+	/* Solid LEDs use brightness directly, without a trigger. */
+	rv = led_write(ctx->device, "trigger", "none", lineno, eout);
+	if (rv)
+	    return rv;
 
 	rv = led_sysfs_enable(ctx, 0);
     }
@@ -361,10 +361,10 @@ led_sysfs_enable(void *led_driver_data, int enable)
     struct led_sysfs_s *ctx = (struct led_sysfs_s *)led_driver_data;
 
     if (enable) {
-        snprintf(buffer, sizeof(buffer), "%d", ctx->max_brightness);
-        return led_write(ctx->device, "brightness", buffer, 0, &seout);
+	snprintf(buffer, sizeof(buffer), "%d", ctx->max_brightness);
+	return led_write(ctx->device, "brightness", buffer, 0, &seout);
     } else {
-        return led_write(ctx->device, "brightness", "0", 0, &seout);
+	return led_write(ctx->device, "brightness", "0", 0, &seout);
     }
 }
 
@@ -381,7 +381,6 @@ led_sysfs_deconfigure(void *led_driver_data)
 {
     struct led_sysfs_s *ctx = (struct led_sysfs_s *)led_driver_data;
     int rv = 0;
-
 
     rv |= led_write(ctx->device, "trigger", "none", 0, &seout);
     rv |= led_write(ctx->device, "brightness", "0", 0, &seout);
