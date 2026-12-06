@@ -320,12 +320,12 @@ led_sysfs_configure(void *led_driver_data, int lineno, struct absout *eout)
     char buffer[255];
     int rv = 0;
 
-    /* check whether we can enable the transient trigger for this led */
-    rv = led_is_trigger_missing(ctx->device, eout);
-    if (rv != 0)
-	return rv;
-
     if (ctx->type == LED_TRANSIENT) {
+	/* check whether we can enable the transient trigger for this led */
+	rv = led_is_trigger_missing(ctx->device, eout);
+	if (rv)
+	    return rv;
+
         /*
          * switch to transient trigger, this will kick creation of additional
          * property file in sysfs
@@ -343,10 +343,7 @@ led_sysfs_configure(void *led_driver_data, int lineno, struct absout *eout)
 
 	/* Note: Writing brightness=0 here would remove the transient trigger. */
     } else {
-        /*
-         * switch to transient trigger, this will kick creation of additional
-         * property file in sysfs
-         */
+        /* Solid LEDs use brightness directly, without a trigger. */
         rv = led_write(ctx->device, "trigger", "none", lineno, eout);
         if (rv)
         return rv;
