@@ -340,6 +340,8 @@ led_sysfs_configure(void *led_driver_data, int lineno, struct absout *eout)
 
         snprintf(buffer, sizeof(buffer), "%d", ctx->state);
         rv |= led_write(ctx->device, "state", buffer, lineno, eout);
+
+	/* Note: Writing brightness=0 here would remove the transient trigger. */
     } else {
         /*
          * switch to transient trigger, this will kick creation of additional
@@ -348,8 +350,9 @@ led_sysfs_configure(void *led_driver_data, int lineno, struct absout *eout)
         rv = led_write(ctx->device, "trigger", "none", lineno, eout);
         if (rv)
         return rv;
+
+	rv = led_sysfs_enable(ctx, 0);
     }
-    led_sysfs_enable(ctx, 0);
 
     return rv;
 }
