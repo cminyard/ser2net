@@ -422,9 +422,9 @@ process_command(controller_info_t *cntlr, const char *cmd, const char *id,
 	controller_outs(cntlr, NULL, "\r\n%YAML 1.1\r\n---\r\n");
 	controller_outs(cntlr, "response", NULL);
 	controller_indent(cntlr, 1);
-	controller_outputf(cntlr, "name", cmd);
+	controller_outputf(cntlr, "name", "%s", cmd);
 	if (id)
-	    controller_outputf(cntlr, "id", id);
+	    controller_outputf(cntlr, "id", "%s", id);
     }
     if (strcmp(cmd, "exit") == 0) {
 	shutdown_controller(cntlr);
@@ -726,9 +726,9 @@ handle_yaml_doc(struct controller_info *cntlr)
     controller_outs(cntlr, "response", NULL);
     controller_indent(cntlr, 1);
     if (name)
-	controller_outputf(cntlr, "name", name);
+	controller_outputf(cntlr, "name", "%s", name);
     if (id)
-	controller_outputf(cntlr, "id", id);
+	controller_outputf(cntlr, "id", "%s", id);
     controller_outputf(cntlr, "error", "Invalid yaml command");
     controller_indent(cntlr, -1);
     yaml_document_delete(doc);
