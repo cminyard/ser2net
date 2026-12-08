@@ -299,7 +299,9 @@ controller_voutputf(struct controller_info *cntlr,
     char buffer[1024], buffer2[2048 + 2];
     int rv;
 
-    rv = vsnprintf(buffer, sizeof(buffer) / 2, str, ap);
+    rv = vsnprintf(buffer, sizeof(buffer), str, ap);
+    if (rv >= sizeof(buffer))
+	rv = sizeof(buffer) - 1;
     if (strcmp(str, "%d") == 0 || strcmp(str, "%lu") == 0) {
 	controller_output(cntlr, field, "!!int ", buffer, rv);
     } else if (cntlr->yaml && field) {
