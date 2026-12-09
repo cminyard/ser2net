@@ -1,7 +1,7 @@
 project(
     'ser2net', 'c',
     # Keep in sync with AC_INIT in configure.ac
-    version: '4.6.8',
+    version: '4.6.11',
     meson_version: '>= 0.61.0',
     default_options: [
       'warning_level=1' # value "1" will add "-Wall" to the compiler flags
