@@ -671,35 +671,35 @@ handle_yaml_doc(struct controller_info *cntlr)
 	goto out_err;
 
     k = yaml_document_get_node(doc, n->data.mapping.pairs.start->key);
-    if (k->type != YAML_SCALAR_NODE)
+    if (!k || k->type != YAML_SCALAR_NODE)
 	goto out_err;
     if (strcmp((char *) k->data.scalar.value, "command") != 0)
 	goto out_err;
     
     n2 = yaml_document_get_node(doc, n->data.mapping.pairs.start->value);
-    if (n2->type != YAML_MAPPING_NODE)
+    if (!n2 || n2->type != YAML_MAPPING_NODE)
 	goto out_err;
 
     for (p = n2->data.mapping.pairs.start; p < n2->data.mapping.pairs.top;
 		p++) {
 	k = yaml_document_get_node(doc, p->key);
-	if (k->type != YAML_SCALAR_NODE)
+	if (!k || k->type != YAML_SCALAR_NODE)
 	    goto out_err;
 	if (strcmp((char *) k->data.scalar.value, "name") == 0) {
 	    v = yaml_document_get_node(doc, p->value);
-	    if (v->type != YAML_SCALAR_NODE)
+	    if (!v || v->type != YAML_SCALAR_NODE)
 		goto out_err;
 	    name = (char *) v->data.scalar.value;
 	} else if (strcmp((char *) k->data.scalar.value, "parms") == 0) {
 	    n3 = yaml_document_get_node(doc, p->value);
-	    if (n3->type != YAML_SEQUENCE_NODE)
+	    if (!n3 || n3->type != YAML_SEQUENCE_NODE)
 		goto out_err;
 	    for (t = n3->data.sequence.items.start;
 		 t < n3->data.sequence.items.top;
 		 t++) {
 		v = yaml_document_get_node(doc, *t);
 		if (nparms < 4) {
-		    if (v->type != YAML_SCALAR_NODE)
+		    if (!v || v->type != YAML_SCALAR_NODE)
 			goto out_err;
 		    parms[nparms] = (char *) v->data.scalar.value;
 		    nparms++;
@@ -707,7 +707,7 @@ handle_yaml_doc(struct controller_info *cntlr)
 	    }
 	} else if (strcmp((char *) k->data.scalar.value, "id") == 0) {
 	    v = yaml_document_get_node(doc, p->value);
-	    if (v->type != YAML_SCALAR_NODE)
+	    if (!v || v->type != YAML_SCALAR_NODE)
 		goto out_err;
 	    id = (char *) v->data.scalar.value;
 	} else {
@@ -718,7 +718,7 @@ handle_yaml_doc(struct controller_info *cntlr)
     if (!name)
 	goto out_err;
 
-    rv = !process_command(cntlr, name, id, nparms, parms);
+    rv = process_command(cntlr, name, id, nparms, parms);
     
     yaml_document_delete(doc);
     return rv;
@@ -760,14 +760,14 @@ static int
 parse_yaml(struct controller_info *cntlr)
 {
     if (!yaml_parser_load(&cntlr->parser, &cntlr->doc))
-	return 0;
+	return 1;
     return handle_yaml_doc(cntlr);
 }
 
 static int
 process_yaml(struct controller_info *cntlr)
 {
-    int rv = 1;
+    int rv = 0;
 
     while (cntlr->parse_pos < cntlr->inbuf_count) {
 	char c = cntlr->inbuf[cntlr->parse_pos];
@@ -777,9 +777,9 @@ process_yaml(struct controller_info *cntlr)
 	/* Looking for \n...\n to mark a document end. */
 	if (cntlr->match_len == 4) {
 	    if (c == '\n' || c == '\r') {
-		if (!parse_yaml(cntlr)) {
+		if (parse_yaml(cntlr)) {
 		    shutdown_controller(cntlr);
-		    rv = 0;
+		    rv = 1;
 		} else {
 		    /* Copy the rest of the buffer to the beginning. */
 		    cntlr->inbuf_count -= cntlr->parse_pos;
@@ -813,7 +813,7 @@ init_yaml(struct controller_info *cntlr)
 
     yaml_parser_initialize(&cntlr->parser);
     yaml_parser_set_input(&cntlr->parser, yaml_cntlr_read, cntlr);
-    return 1;
+    return 0;
 }
 
 /* Data is ready to read on the TCP port. */
@@ -856,7 +856,7 @@ controller_read(struct gensio *net, int err,
 
     if (cntlr->yamlin) {
     handle_yaml:
-	if (!process_yaml(cntlr))
+	if (process_yaml(cntlr))
 	    goto out;
 	goto out_unlock;
     }
@@ -885,7 +885,7 @@ controller_read(struct gensio *net, int err,
 	    int j;
 
 	    if (strncmp((char *) cntlr->inbuf, "%YAML", 5) == 0) {
-		if (!init_yaml(cntlr))
+		if (init_yaml(cntlr))
 		    goto out;
 		goto handle_yaml;
 	    }
