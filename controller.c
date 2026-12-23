@@ -414,6 +414,7 @@ cntlr_report_conchange(const char *type, const char *con, const char *remaddr)
     so->unlock(cntlr_lock);
 }
 
+/* Returns 1 if the connection should be shut down, 0 otherwise. */
 static int
 process_command(controller_info_t *cntlr, const char *cmd, const char *id,
 		int nparms, char * const parms[])
@@ -428,12 +429,8 @@ process_command(controller_info_t *cntlr, const char *cmd, const char *id,
 	if (id)
 	    controller_outputf(cntlr, "id", "%s", id);
     }
-    if (strcmp(cmd, "exit") == 0) {
-	shutdown_controller(cntlr);
-	return 1; /* We don't want a prompt any more. */
-    } else if (strcmp(cmd, "quit") == 0) {
-	shutdown_controller(cntlr);
-	return 1; /* We don't want a prompt any more. */
+    if (strcmp(cmd, "exit") == 0 || strcmp(cmd, "quit") == 0) {
+	return 1; /* Shut down the connection. */
     } else if (!cntlr->yaml && strcmp(cmd, "help") == 0) {
 	controller_outs(cntlr, NULL, help_str);
     } else if (strcmp(cmd, "version") == 0) {
@@ -544,8 +541,12 @@ process_command(controller_info_t *cntlr, const char *cmd, const char *id,
     return 0;
 }
 
-/* Process a line of input.  This scans for commands, reads any
-   parameters, then calls the actual code to handle the command. */
+/*
+ * Process a line of input.  This scans for commands, reads any
+ * parameters, then calls the actual code to handle the command.
+ * Returns 1 if the caller should shut down the connection, 0
+ * otherwise.
+ */
 static int
 process_input_line(controller_info_t *cntlr)
 {
@@ -636,6 +637,7 @@ print_node(yaml_document_t *doc, yaml_node_t *n, unsigned int indent)
 }
 #endif
 
+/* Returns 1 if the connection should be terminated, 0 otherwise. */
 static int
 handle_yaml_doc(struct controller_info *cntlr)
 {
@@ -658,7 +660,7 @@ handle_yaml_doc(struct controller_info *cntlr)
 #ifdef YAML_DEBUG
 	printf("Empty document\n");
 #endif
-	return 1;
+	return 0;
     }
 
 #ifdef YAML_DEBUG
@@ -734,9 +736,10 @@ handle_yaml_doc(struct controller_info *cntlr)
     controller_outputf(cntlr, "error", "Invalid yaml command");
     controller_indent(cntlr, -1);
     yaml_document_delete(doc);
-    return 1;
+    return 0;
 }
 
+/* Returns 0 on error, 1 on success, per the yaml library's requirements. */
 static int
 yaml_cntlr_read(void *data, unsigned char *buffer, size_t size,
 		size_t *size_read)
@@ -756,6 +759,7 @@ yaml_cntlr_read(void *data, unsigned char *buffer, size_t size,
     return 1;
 }
 
+/* Returns 1 if the connection should be shut down, 0 otherwise. */
 static int
 parse_yaml(struct controller_info *cntlr)
 {
@@ -764,6 +768,7 @@ parse_yaml(struct controller_info *cntlr)
     return handle_yaml_doc(cntlr);
 }
 
+/* Returns 1 if the connection should be shut down, 0 otherwise. */
 static int
 process_yaml(struct controller_info *cntlr)
 {
@@ -777,10 +782,8 @@ process_yaml(struct controller_info *cntlr)
 	/* Looking for \n...\n to mark a document end. */
 	if (cntlr->match_len == 4) {
 	    if (c == '\n' || c == '\r') {
-		if (parse_yaml(cntlr)) {
-		    shutdown_controller(cntlr);
-		    rv = 1;
-		} else {
+		rv = parse_yaml(cntlr);
+		if (!rv) {
 		    /* Copy the rest of the buffer to the beginning. */
 		    cntlr->inbuf_count -= cntlr->parse_pos;
 		    memmove(cntlr->inbuf, cntlr->inbuf + cntlr->parse_pos,
@@ -836,8 +839,7 @@ controller_read(struct gensio *net, int err,
 	    seout.out(&seout,
 		      "read error for controller port: %s",
 		      gensio_err_to_str(err));
-	shutdown_controller(cntlr); /* Releases the lock */
-	goto out_return;
+	goto out_shutdown;
     }
 
     buflen = *ibuflen;
@@ -857,7 +859,7 @@ controller_read(struct gensio *net, int err,
     if (cntlr->yamlin) {
     handle_yaml:
 	if (process_yaml(cntlr))
-	    goto out;
+	    goto out_shutdown;
 	goto out_unlock;
     }
 
@@ -886,7 +888,7 @@ controller_read(struct gensio *net, int err,
 
 	    if (strncmp((char *) cntlr->inbuf, "%YAML", 5) == 0) {
 		if (init_yaml(cntlr))
-		    goto out;
+		    goto out_shutdown;
 		goto handle_yaml;
 	    }
 
@@ -896,7 +898,7 @@ controller_read(struct gensio *net, int err,
 		controller_outs(cntlr, NULL, "\r\n");
 
 	    if (process_input_line(cntlr))
-		goto out; /* Controller was shut down. */
+		goto out_shutdown; /* Shut down controller. */
 
 	    cntlr->echo_off = false;
 
@@ -917,10 +919,11 @@ controller_read(struct gensio *net, int err,
     }
  out_unlock:
     so->unlock(cntlr->lock);
- out:
     *ibuflen = buflen;
- out_return:
     return;
+ out_shutdown:
+    /* Releases the lock. */
+    shutdown_controller(cntlr);
 }
 
 /* The TCP port has room to write some data.  This is only activated
