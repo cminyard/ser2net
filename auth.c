@@ -226,7 +226,8 @@ construct_auth_path(char *filename, const char *authdir, const char *username,
 }
 
 static int
-handle_precert(struct gensio *net, const char *authdir)
+handle_precert(struct gensio *net, const char *authdir,
+	       const struct gensio_list *allowed_users)
 {
     gensiods len;
     char username[100];
@@ -268,6 +269,16 @@ handle_precert(struct gensio *net, const char *authdir)
 		      gensio_err_to_str(err));
 	    return GE_AUTHREJECT;
 	}
+    }
+
+    /*
+     * AUTH_BEGIN only happens with certauth, so with a username from an
+     * ssl certificate this is the only place to check it.
+     */
+    if (!is_user_present(allowed_users, s)) {
+	seout.out(&seout,
+		  "Username not allowed for this connection: %s", s);
+	return GE_AUTHREJECT;
     }
 
     if (!construct_auth_path(filename, authdir, s, "allowed_certs%c", DIRSEP))
@@ -481,7 +492,7 @@ handle_acc_auth_event(const char *authdir, const char *pamauth,
     case GENSIO_ACC_EVENT_PRECERT_VERIFY:
 	if (!authdir)
 	    return 0;
-	return handle_precert(data, authdir);
+	return handle_precert(data, authdir, allowed_users);
 
     case GENSIO_ACC_EVENT_PASSWORD_VERIFY: {
 	struct gensio_acc_password_verify_data *pwdata;
