@@ -394,6 +394,7 @@ count_op(void *data, char c)
 
 struct bufop_data {
     gensiods pos;
+    gensiods len;
     char *str;
 };
 
@@ -401,8 +402,9 @@ static void
 buffer_op(void *data, char c)
 {
     struct bufop_data *bufop = data;
-    bufop->str[bufop->pos] = c;
-    (bufop->pos)++;
+    if (bufop->pos < bufop->len)
+	bufop->str[bufop->pos] = c;
+    bufop->pos++;
 }
 
 char *
@@ -410,31 +412,35 @@ process_str_to_str(port_info_t *port, net_info_t *netcon,
 		   const char *str, timev *ts,
 		   gensiods *lenrv, int isfilename, struct absout *eout)
 {
-    gensiods len = 0;
+    gensiods len;
     brkout_time now;
     struct bufop_data bufop;
 
+ retry:
     breakout_time(ts, &now);
+    len = 0;
     process_str(port, netcon, &now, str, count_op, &len, isfilename);
-    if (!lenrv)
-	/* If we don't return a length, append a nil char. */
-	len++;
     bufop.pos = 0;
-    if (len == 0)
-	bufop.str = malloc(1);
-    else
-	bufop.str = malloc(len + 1);
+    bufop.len = len;
+    bufop.str = malloc(len + 1);
     if (!bufop.str) {
 	eout->out(eout, "Out of memory processing string: %s", port->name);
 	return NULL;
     }
     process_str(port, netcon, &now, str, buffer_op, &bufop, isfilename);
-    bufop.str[len] = '\0';
+    if (bufop.pos > bufop.len) {
+	/*
+	 * Something changed between process_str runs to make it longer,
+	 * rerun the process to get the right data.  A shorter string
+	 * is ok.
+	 */
+	free(bufop.str);
+	goto retry;
+    }
+    bufop.str[bufop.pos] = '\0';
 
     if (lenrv)
-	*lenrv = len;
-    else
-	bufop.str[bufop.pos] = '\0';
+	*lenrv = bufop.pos;
 
     return bufop.str;
 }
