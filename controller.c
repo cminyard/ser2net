@@ -123,6 +123,9 @@ controller_close_done(struct gensio *net, void *cb_data)
     }
     cntlr->outbuf = NULL;
 
+    if (cntlr->yamlin)
+	yaml_parser_delete(&cntlr->parser);
+
     /* Remove it from the linked list. */
     prev = NULL;
     so->lock(cntlr_lock);
@@ -722,7 +725,6 @@ handle_yaml_doc(struct controller_info *cntlr)
 
     rv = process_command(cntlr, name, id, nparms, parms);
     
-    yaml_document_delete(doc);
     return rv;
 
  out_err:
@@ -735,7 +737,6 @@ handle_yaml_doc(struct controller_info *cntlr)
 	controller_outputf(cntlr, "id", "%s", id);
     controller_outputf(cntlr, "error", "Invalid yaml command");
     controller_indent(cntlr, -1);
-    yaml_document_delete(doc);
     return 0;
 }
 
@@ -763,9 +764,13 @@ yaml_cntlr_read(void *data, unsigned char *buffer, size_t size,
 static int
 parse_yaml(struct controller_info *cntlr)
 {
+    int rv;
+
     if (!yaml_parser_load(&cntlr->parser, &cntlr->doc))
 	return 1;
-    return handle_yaml_doc(cntlr);
+    rv = handle_yaml_doc(cntlr);
+    yaml_document_delete(&cntlr->doc);
+    return rv;
 }
 
 /* Returns 1 if the connection should be shut down, 0 otherwise. */
