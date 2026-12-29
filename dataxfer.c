@@ -278,6 +278,7 @@ handle_dev_read(port_info_t *port, int err, unsigned char *buf,
 		if (port->closeon_pos >= port->closeon_len) {
 		    net_info_t *netcon;
 
+		    port->closeon_pos = 0;
 		    for_each_connection(port, netcon)
 			netcon->close_on_output_done = true;
 		    /* Ignore everything after the closeon string */
