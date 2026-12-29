@@ -132,9 +132,6 @@ struct port_info
 
     const char *shutdown_reason;
 
-    void (*port_op_done)(struct port_info *, void *);
-    void *port_op_data;
-
     /* FIXME - remove this with old config.  An old config specified telnet. */
     bool do_telnet;
 

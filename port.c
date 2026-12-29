@@ -338,17 +338,6 @@ startup_port(struct absout *eout, port_info_t *port)
 }
 
 static void
-call_port_op_done(port_info_t *port)
-{
-    void (*port_op_done)(struct port_info *, void *) = port->port_op_done;
-
-    if (port_op_done) {
-	port->port_op_done = NULL;
-	port_op_done(port, port->port_op_data);
-    }
-}
-
-static void
 finish_shutdown_port(struct gensio_runner *runner, void *cb_data)
 {
     port_info_t *port = cb_data;
@@ -428,7 +417,6 @@ finish_shutdown_port(struct gensio_runner *runner, void *cb_data)
 	mdns_shutdown(&port->mdns_info);
 #endif
 	gensio_acc_shutdown(port->accepter, NULL, NULL);
-	call_port_op_done(port);
     }
     so->unlock(port->lock);
     so->unlock(ports_lock);

@@ -442,14 +442,6 @@ setportcontrol(struct controller_info *cntlr, const char *portspec,
     return;
 }
 
-static void
-port_op_finished(struct port_info *port, void *data)
-{
-    struct gensio_waiter *waiter = data;
-
-    so->wake(waiter);
-}
-
 /* Set the enable state of a port. */
 void
 setportenable(struct controller_info *cntlr, const char *portspec,
@@ -463,7 +455,6 @@ setportenable(struct controller_info *cntlr, const char *portspec,
 	.data = cntlr
     };
     int rv;
-    struct gensio_waiter *waiter = NULL;
 
     port = find_port_by_name(portspec, false);
     if (port == NULL) {
@@ -491,21 +482,10 @@ setportenable(struct controller_info *cntlr, const char *portspec,
 
     port->enabled = new_enable;
     if (!new_enable) {
-	waiter = so->alloc_waiter(so);
-	if (!waiter) {
-	    controller_outputf(cntlr, "error", "Out of memory");
-	    rv = GE_NOMEM;
-	} else {
-	    port->port_op_done = port_op_finished;
-	    port->port_op_data = waiter;
-	    rv = shutdown_port(port, "admin disable");
-	    if (rv) {
-		controller_outputf(cntlr, "error", "disabling port: %s",
-				   gensio_err_to_str(rv));
-		so->free_waiter(waiter);
-		waiter = NULL;
-	    }
-	}
+	rv = shutdown_port(port, "admin disable");
+	if (rv)
+	    controller_outputf(cntlr, "error", "disabling port: %s",
+			       gensio_err_to_str(rv));
     } else {
 	rv = startup_port(&eout, port);
     }
@@ -514,11 +494,6 @@ setportenable(struct controller_info *cntlr, const char *portspec,
 
  out_unlock:
     so->unlock(port->lock);
-
-    if (waiter) {
-	so->wait(waiter, 1, NULL);
-	so->free_waiter(waiter);
-    }
 }
 
 /* Start data monitoring on the given port, type may be either "tcp" or
