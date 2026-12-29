@@ -206,11 +206,14 @@ construct_auth_path(char *filename, const char *authdir, const char *username,
     va_list ap;
 
     /*
-     * '/', '.', and '\' are all parts of things that can modify the base
-     * path.  Don't allow them in usernames.
+     * '/', '.', and '\' are all parts of things that can modify the
+     * base path.  And ':' (and ';' on Windows) because openssl uses
+     * them to separate directories.  Plus ":" on Windows could be
+     * used to change drives.
      */
     if (strchr(username, '.') || strchr(username, '/')
-		|| strchr(username, '\\'))
+		|| strchr(username, '\\')
+		|| strchr(username, ':') || strchr(username, ':'))
 	return false;
 
     /* Get a good base path ending in DIRSEP. */
