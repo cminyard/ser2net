@@ -197,31 +197,47 @@ port_new_con(port_info_t *port, struct gensio *net)
     unsigned int i, j;
     struct sockaddr_storage addr;
     gensiods socklen;
+    port_info_t *p;
 
     so->lock(ports_lock); /* For is_device_already_inuse() */
+
+    /*
+     * There is a race here, an accepter callback may be sitting here
+     * waiting to be processed when the accepter and port is deleted.
+     * Make sure the port is valid before we process it.
+     */
+    for (p = ports; p; p = p->next) {
+	if (p == port)
+	    break;
+    }
+    if (!p) {
+	err = "Port closing\r\n";
+	goto out_unlock_ports;
+    }
+
     so->lock(port->lock);
 
     if (port->net_to_dev_state == PORT_CLOSING) {
 	/* Can happen on a race with the callback disable. */
 
-	if (!port->enabled) {
+	if (!port->enabled)
+	    /* If not enabled just close. */
 	    err = "Port closing\r\n";
-	    goto out_err;
-	}
-	/* We hold off new connections during a close */
+
+	/* Otherwise we hold off new connections during a close. */
 	goto out;
     }
 
     if (!port->enabled) {
 	err = "Port disabled\r\n";
-	goto out_err;
+	goto out;
     }
 
     if (!net_raddr(net, &addr, &socklen)) {
 	if (!remaddr_check(port->remaddrs,
 			   (struct sockaddr *) &addr, socklen)) {
 	    err = "Accessed denied due to your net address\r\n";
-	    goto out_err;
+	    goto out;
 	}
     }
 
@@ -240,21 +256,17 @@ port_new_con(port_info_t *port, struct gensio *net)
 	}
 
 	err = "Port already in use\r\n";
+	goto out;
     }
 
-    if (!err && is_device_already_inuse(port))
+    if (is_device_already_inuse(port)) {
 	err = "Port's device already in use\r\n";
+	goto out;
+    }
 
-    if (port->connbacks && !port->io_open)
+    if (port->connbacks && !port->io_open) {
 	err = "Port's device failed open\r\n";
-
-    if (err) {
-    out_err:
-	so->unlock(port->lock);
-	so->unlock(ports_lock);
-	gensio_write(net, NULL, err, strlen(err), NULL);
-	gensio_free(net);
-	return 0;
+	goto out;
     }
 
     /* We have to hold the ports_lock until after this call so the
@@ -262,7 +274,14 @@ port_new_con(port_info_t *port, struct gensio *net)
     handle_new_net(port, net, &(port->netcons[i]));
  out:
     so->unlock(port->lock);
+ out_unlock_ports:
     so->unlock(ports_lock);
+
+    if (err) {
+	gensio_write(net, NULL, err, strlen(err), NULL);
+	gensio_free(net);
+    }
+
     return 0;
 }
 
