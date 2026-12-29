@@ -973,7 +973,14 @@ apply_new_ports(struct absout *eout)
 							   false,
 							   reload_disable_port,
 							   NULL);
-	    assert(err == 0);
+	    if (err) {
+		/*
+		 * The accepter is not started, or it is already being
+		 * stopped by shutdown_port().  No new accepts either way.
+		 */
+		reload_port_count--;
+		continue;
+	    }
 	    curr->accepter_stopped = true;
 	}
     }
