@@ -1007,8 +1007,11 @@ apply_new_ports(struct absout *eout)
     }
 
     while (reload_port_count > 0) {
+	/* Don't wait forever, in case there is a race. */
+	gensio_time timeout = { 0, GENSIO_MSECS_TO_NSECS(10) };
+
 	so->unlock(ports_lock);
-	gensio_os_funcs_service(so, NULL);
+	gensio_os_funcs_service(so, &timeout);
 	so->lock(ports_lock);
     }
 
