@@ -475,6 +475,11 @@ dev_fd_write(port_info_t *port, struct gbuf *buf)
     if (err) {
 	seout.out(&seout, "The dev write for port %s had error: %s",
 		  port->name, gensio_err_to_str(err));
+	/*
+	 * After an error gensio calls this in a loop until the callback
+	 * is disabled, and then the shutdown never gets to run.
+	 */
+	gensio_set_write_callback_enable(port->io, false);
 	shutdown_port(port, "dev write error");
 	return;
     }

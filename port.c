@@ -886,9 +886,17 @@ port_timeout(struct gensio_timer *timer, void *data)
 
 	    port->shutdown_timeout_count = 0;
 	    dotimer = handle_shutdown_timeout(port);
-	    so->unlock(port->lock);
-	    if (dotimer)
+	    if (dotimer) {
+		/*
+		 * Network connections are still closing.  Keep the count
+		 * non-zero, handle_dev_fd_close_write() does nothing with
+		 * a zero count and would be called forever.  The lock is
+		 * released at the end.
+		 */
+		port->shutdown_timeout_count = 1;
 		goto out;
+	    }
+	    so->unlock(port->lock);
 	    return;
 	} else {
 	    port->shutdown_timeout_count--;
