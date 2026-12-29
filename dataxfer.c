@@ -1639,7 +1639,12 @@ finish_setup_net(port_info_t *port, net_info_t *netcon)
 {
     gensio_set_callback(netcon->net, handle_net_event, netcon);
 
-    gensio_set_read_callback_enable(netcon->net, true);
+    /*
+     * If the port is waiting for the device to take data, reads are off on
+     * every connection; they are all enabled again when that is done.
+     */
+    if (port->net_to_dev_state != PORT_WAITING_OUTPUT_CLEAR)
+	gensio_set_read_callback_enable(netcon->net, true);
 
     gensio_set_write_callback_enable(netcon->net, true);
 
