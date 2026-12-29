@@ -566,7 +566,7 @@ shutdown_one_netcon(net_info_t *netcon, const char *reason)
 {
     int err;
 
-    if (netcon->closing)
+    if (netcon->closing || !netcon->net)
 	return;
 
     footer_trace(netcon->port, "netcon", reason);
