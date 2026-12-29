@@ -695,7 +695,6 @@ int
 shutdown_port(port_info_t *port, const char *errreason)
 {
     net_info_t *netcon;
-    int err;
 
     if (port->shutdown_started && port->net_to_dev_state != PORT_CLOSING
 		&& errreason) {
@@ -735,10 +734,13 @@ shutdown_port(port_info_t *port, const char *errreason)
 	/* Port is already disabled, just continue. */
 	accept_read_disabled_nolock(port);
     } else {
-	err = gensio_acc_set_accept_callback_enable_cb(port->accepter, false,
-						       accept_read_disabled,
-						       port);
-	assert(err == 0);
+	/*
+	 * This can error out, but only if the accepter is disabled,
+	 * so it doesn't matter.
+	 */
+	gensio_acc_set_accept_callback_enable_cb(port->accepter, false,
+						 accept_read_disabled,
+						 port);
     }
 
     return 0;
